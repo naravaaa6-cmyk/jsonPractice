@@ -1,0 +1,257 @@
+<template>
+    <div class="calculator-wrapper">
+
+        <template if:true={isLoading}>
+            <div class="loading-overlay">
+                <lightning-spinner alternative-text="Calculating..." size="medium"></lightning-spinner>
+            </div>
+        </template>
+
+        <!-- CATEGORY TABS -->
+        <div class="calc-section">
+            <p class="calc-section-title">Product Category</p>
+            <div class="category-tabs">
+                <template for:each={categories} for:item="cat">
+                    <div key={cat.value}
+                         class={cat.cardClass}
+                         data-value={cat.value}
+                         onclick={handleCategorySelect}>
+                        <lightning-icon icon-name={cat.icon} size="small" class="cat-icon"></lightning-icon>
+                        <span class="cat-label">{cat.label}</span>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <!-- INPUTS -->
+        <div class="calc-section">
+            <p class="calc-section-title">Coverage Details</p>
+            <div class="form-row">
+                <div class="slider-wrapper">
+                    <div class="slider-label-row">
+                        <span class="slider-label">Coverage Amount (AZN)</span>
+                        <span class="slider-value">{coverage} ₼</span>
+                    </div>
+                    <lightning-input
+                        type="range"
+                        min="5000"
+                        max="500000"
+                        step="5000"
+                        value={coverage}
+                        onchange={handleCoverageChange}>
+                    </lightning-input>
+                    <div class="manual-input-row">
+                        <span class="manual-label">Or enter manually:</span>
+                        <input
+                            type="number"
+                            class="manual-input"
+                            value={coverage}
+                            min="1000"
+                            max="1000000"
+                            onchange={handleCoverageChange}
+                            placeholder="e.g. 12000" />
+                        <span class="manual-currency">₼</span>
+                    </div>
+                </div>
+                <div class="slider-wrapper">
+                    <div class="slider-label-row">
+                        <span class="slider-label">Term (Years)</span>
+                        <span class="slider-value">{termYears} yrs</span>
+                    </div>
+                    <lightning-input
+                        type="range"
+                        min="1"
+                        max="30"
+                        step="1"
+                        value={termYears}
+                        onchange={handleTermChange}>
+                    </lightning-input>
+                    <div class="manual-input-row">
+                        <span class="manual-label">Or enter manually:</span>
+                        <input
+                            type="number"
+                            class="manual-input"
+                            value={termYears}
+                            min="1"
+                            max="30"
+                            onchange={handleTermChange}
+                            placeholder="e.g. 10" />
+                        <span class="manual-currency">yrs</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- LIFE -->
+            <template if:true={isLife}>
+                <div class="form-row">
+                    <div class="custom-input-wrapper">
+                        <label class="custom-input-label">Customer Age</label>
+                        <input
+                            type="number"
+                            class="manual-input"
+                            value={customerAge}
+                            min="18"
+                            max="80"
+                            placeholder="Enter age"
+                            onchange={handleAgeChange} />
+                    </div>
+                </div>
+            </template>
+
+            <!-- PROPERTY -->
+            <template if:true={isProperty}>
+                <div class="form-row">
+                    <div class="custom-input-wrapper">
+                        <label class="custom-input-label">Property Address</label>
+                        <input
+                            type="text"
+                            class="manual-input"
+                            value={propertyAddress}
+                            placeholder="Enter property address"
+                            onchange={handleAddressChange} />
+                    </div>
+                </div>
+            </template>
+
+            <!-- AUTO -->
+            <template if:true={isAuto}>
+                <div class="form-row">
+                    <div class="custom-input-wrapper">
+                        <label class="custom-input-label">Vehicle Year</label>
+                        <input
+                            type="number"
+                            class="manual-input"
+                            value={vehicleYear}
+                            min="1990"
+                            max="2026"
+                            placeholder="e.g. 2022"
+                            onchange={handleVehicleYearChange} />
+                    </div>
+                    <div class="custom-input-wrapper">
+                        <label class="custom-input-label">Vehicle Make</label>
+                        <input
+                            type="text"
+                            class="manual-input"
+                            value={vehicleMake}
+                            placeholder="e.g. Toyota"
+                            onchange={handleVehicleMakeChange} />
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="custom-input-wrapper">
+                        <label class="custom-input-label">Vehicle Model</label>
+                        <input
+                            type="text"
+                            class="manual-input"
+                            value={vehicleModel}
+                            placeholder="e.g. Camry"
+                            onchange={handleVehicleModelChange} />
+                    </div>
+                </div>
+            </template>
+        </div>
+
+        <!-- PREMIUM RESULT -->
+        <template if:true={hasResult}>
+            <div class="premium-result">
+                <p class="premium-label">Estimated Monthly Premium</p>
+                <p class="premium-value">{premiumResult.monthlyPremium} ₼</p>
+                <p class="premium-period">per month</p>
+                <div class="premium-breakdown">
+                    <div class="breakdown-row">
+                        <span class="breakdown-label">Base Premium</span>
+                        <span class="breakdown-value">{premiumResult.basePremium} ₼</span>
+                    </div>
+                    <div class="breakdown-row">
+                        <span class="breakdown-label">Risk Adjustment</span>
+                        <span class="breakdown-value breakdown-risk">+{premiumResult.riskAdjustment} ₼</span>
+                    </div>
+                    <div class="breakdown-row">
+                        <span class="breakdown-label">Loyalty Discount</span>
+                        <span class="breakdown-value breakdown-discount">-{premiumResult.loyaltyDiscount} ₼</span>
+                    </div>
+                    <div class="breakdown-row">
+                        <span class="breakdown-label">Long-Term Discount</span>
+                        <span class="breakdown-value breakdown-discount">-{premiumResult.longTermDiscount} ₼</span>
+                    </div>
+                    <div class="breakdown-row">
+                        <span class="breakdown-label">No-Claims Discount</span>
+                        <span class="breakdown-value breakdown-discount">-{premiumResult.noClaimsDiscount} ₼</span>
+                    </div>
+                    <div class="breakdown-row breakdown-total">
+                        <span class="breakdown-label">Monthly Total</span>
+                        <span class="breakdown-value">{premiumResult.monthlyPremium} ₼</span>
+                    </div>
+                    <div class="breakdown-row breakdown-total">
+                        <span class="breakdown-label">Annual Total</span>
+                        <span class="breakdown-value">{premiumResult.annualPremium} ₼</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- PAYMENT SCHEDULE -->
+            <div class="calc-section">
+                <div class="schedule-header-row">
+                    <p class="calc-section-title">Payment Schedule</p>
+                    <lightning-button
+                        label={toggleLabel}
+                        variant="base"
+                        onclick={handleToggleSchedule}>
+                    </lightning-button>
+                </div>
+                <div class="schedule-table">
+                    <div class="schedule-header">
+                        <span>#</span>
+                        <span>Amount</span>
+                        <span>Cumulative</span>
+                    </div>
+                    <template for:each={paymentSchedule} for:item="row">
+                        <div key={row.id} class="schedule-row">
+                            <span>{row.number}</span>
+                            <span>{row.amount} ₼</span>
+                            <span>{row.cumulative} ₼</span>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </template>
+
+        <!-- ACTIONS -->
+        <div class="action-row">
+            <template if:true={canAddScenario}>
+                <lightning-button
+                    label="+ Add Scenario"
+                    variant="neutral"
+                    onclick={handleAddScenario}>
+                </lightning-button>
+            </template>
+            <lightning-button
+                label="Accept & Create Quote"
+                variant="brand"
+                onclick={handleAcceptQuote}>
+            </lightning-button>
+        </div>
+
+        <!-- COMPARISON MODE -->
+        <template if:true={hasScenarios}>
+            <div class="calc-section">
+                <p class="calc-section-title">Scenario Comparison</p>
+                <div class="comparison-grid">
+                    <template for:each={scenariosWithHighlight} for:item="sc">
+                        <div key={sc.id} class={sc.cardClass}>
+                            <template if:true={sc.isLowest}>
+                                <span class="best-badge">✓ Best Price</span>
+                            </template>
+                            <p class="scenario-category">{sc.category}</p>
+                            <p class="scenario-premium">{sc.premiumResult.monthlyPremium} ₼/mo</p>
+                            <p class="scenario-annual">Annual: {sc.premiumResult.annualPremium} ₼</p>
+                            <p class="scenario-total">Total: {sc.premiumResult.totalCost} ₼</p>
+                            <p class="scenario-coverage">Coverage: {sc.coverage} ₼</p>
+                        </div>
+                    </template>
+                </div>
+            </div>
+        </template>
+
+    </div>
+</template>

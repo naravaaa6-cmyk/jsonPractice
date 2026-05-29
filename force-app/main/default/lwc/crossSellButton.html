@@ -1,0 +1,41 @@
+<template>
+    <lightning-card title="Cross-Sell Recommendations" icon-name="standard:opportunity">
+        <template if:true={isLoading}>
+            <lightning-spinner alternative-text="Loading"></lightning-spinner>
+        </template>
+
+        <template if:false={isLoading}>
+            <template if:true={hasRecommendations}>
+                <div class="slds-p-around_medium">
+                    <template for:each={recommendations} for:item="rec">
+                        <div key={rec.Id} class="slds-box slds-m-bottom_small">
+                            <div class="slds-grid slds-gutters slds-wrap">
+                                <div class="slds-col slds-size_8-of-12">
+                                    <p><strong>{rec.Insurance_Product__r.Name}</strong></p>
+                                    <p>{rec.Reason__c}</p>
+                                    <p>Est. Premium: <strong>{rec.Estimated_Premium__c}</strong></p>
+                                    <lightning-badge label={rec.Priority__c}></lightning-badge>
+                                </div>
+                                <div class="slds-col slds-size_4-of-12 slds-align_absolute-center">
+                                    <lightning-button
+                                        label="Create Quote"
+                                        variant="brand"
+                                        data-id={rec.Id}
+                                        data-product={rec.Insurance_Product__c}
+                                        onclick={handleCreateQuote}>
+                                    </lightning-button>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+            </template>
+
+            <template if:false={hasRecommendations}>
+                <div class="slds-p-around_medium">
+                    <p>No cross-sell recommendations available.</p>
+                </div>
+            </template>
+        </template>
+    </lightning-card>
+</template>

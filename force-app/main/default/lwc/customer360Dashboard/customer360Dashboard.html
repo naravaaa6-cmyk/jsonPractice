@@ -1,0 +1,378 @@
+<template>
+    <template if:true={isLoading}>
+        <div class="loading-container">
+            <lightning-spinner alternative-text="Loading" size="medium"></lightning-spinner>
+            <p class="loading-text">Loading customer data...</p>
+        </div>
+    </template>
+
+    <template if:true={isDataReady}>
+        <div class="dashboard-wrapper">
+
+            <!-- SUMMARY CARD -->
+            <div class="section summary-section">
+                <div class="summary-header">
+                    <div class="customer-identity">
+                        <lightning-icon icon-name="standard:account" size="large" class="customer-icon"></lightning-icon>
+                        <div class="customer-info">
+                            <h1 class="customer-name">{summary.customerName}</h1>
+                            <div class="customer-badges">
+                                <span class="badge segment-badge">{summary.segment}</span>
+                                <span class={riskBadgeClass}>{summary.riskRating} Risk</span>
+                                <span class={penetrationBadgeClass}>{penetrationLabel} Penetration</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="summary-details-row">
+                        <div class="summary-detail-item">
+                            <span class="detail-label">Segment</span>
+                            <span class="detail-value">{summary.segment}</span>
+                        </div>
+                        <div class="summary-detail-item">
+                            <span class="detail-label">Risk Rating</span>
+                            <span class={riskBadgeClass}>{summary.riskRating}</span>
+                        </div>
+                        <div class="summary-detail-item">
+                            <span class="detail-label">Penetration</span>
+                            <span class={penetrationBadgeClass}>{penetrationLabel}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="summary-grid">
+                    <div class="metric-card">
+                        <lightning-icon icon-name="standard:policy" size="small" class="metric-icon"></lightning-icon>
+                        <span class="metric-label">Active Policies</span>
+                        <span class="metric-value">{summary.activePolicies}</span>
+                    </div>
+                    <div class="metric-card">
+                        <lightning-icon icon-name="utility:money" size="small" class="metric-icon"></lightning-icon>
+                        <span class="metric-label">Total Coverage</span>
+                        <span class="metric-value">{formattedCoverage}</span>
+                    </div>
+                    <div class="metric-card">
+                        <lightning-icon icon-name="utility:currency" size="small" class="metric-icon"></lightning-icon>
+                        <span class="metric-label">Premiums Paid</span>
+                        <span class="metric-value">{formattedPremiums}</span>
+                    </div>
+                    <div class="metric-card">
+                        <lightning-icon icon-name="utility:chart" size="small" class="metric-icon"></lightning-icon>
+                        <span class="metric-label">Penetration</span>
+                        <span class="metric-value">{penetrationLabel}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TWO COLUMN LAYOUT -->
+            <div class="two-col-layout">
+
+                <!-- LEFT COLUMN -->
+                <div class="left-col">
+
+                    <!-- BANKING PRODUCTS -->
+                    <div class="section">
+                        <div class="section-header">
+                            <lightning-icon icon-name="standard:financial_account" size="small"></lightning-icon>
+                            <h2 class="section-title">Banking Products</h2>
+                            <span class="section-count">{bankingProducts.length}</span>
+                        </div>
+                        <template if:true={hasBankingProducts}>
+                            <lightning-datatable
+                                key-field="Id"
+                                data={bankingProducts}
+                                columns={bankingColumns}
+                                hide-checkbox-column
+                                onrowaction={handleBankingRowAction}
+                                class="banking-table">
+                            </lightning-datatable>
+                        </template>
+                        <template if:false={hasBankingProducts}>
+                            <div class="empty-state">
+                                <lightning-icon icon-name="utility:info" size="small"></lightning-icon>
+                                <p>No banking products found</p>
+                            </div>
+                        </template>
+                    </div>
+
+                    <!-- INSURANCE POLICIES -->
+                    <div class="section">
+                        <div class="section-header">
+                            <lightning-icon icon-name="standard:insurance_policy" size="small"></lightning-icon>
+                            <h2 class="section-title">Insurance Policies</h2>
+                            <span class="section-count">{policies.length}</span>
+                        </div>
+                        <template if:true={hasPolicies}>
+                            <div class="policies-grid">
+                                <template for:each={policies} for:item="pw">
+                                    <div key={pw.policy.Id}
+                                         class={pw.cardClass}
+                                         data-id={pw.policy.Id}
+                                         onclick={handlePolicyClick}>
+                                        <div class="policy-header">
+                                            <lightning-icon icon-name={pw.categoryIcon} size="small" class="policy-icon"></lightning-icon>
+                                            <div class="policy-title-group">
+                                                <span class="policy-name">{pw.policy.Name}</span>
+                                                <span class="policy-category">{pw.policy.Product_Category__c}</span>
+                                            </div>
+                                            <lightning-badge label={pw.policy.Status__c} class="policy-status-badge"></lightning-badge>
+                                        </div>
+                                        <div class="policy-details">
+                                            <div class="policy-row">
+                                                <span class="policy-label">Coverage</span>
+                                                <span class="policy-value">{pw.formattedCoverage}</span>
+                                            </div>
+                                            <div class="policy-row">
+                                                <span class="policy-label">Premium</span>
+                                                <span class="policy-value">{pw.formattedPremium}</span>
+                                            </div>
+                                            <div class="policy-row">
+                                                <span class="policy-label">Expires</span>
+                                                <span class="policy-value">{pw.formattedExpiry}</span>
+                                            </div>
+                                            <div class="policy-row">
+                                                <span class="policy-label">Loss Ratio</span>
+                                                <span class={pw.lossRatioClass}>{pw.lossRatioLabel}</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                        <template if:false={hasPolicies}>
+                            <div class="empty-state">
+                                <lightning-icon icon-name="utility:info" size="small"></lightning-icon>
+                                <p>No active policies found</p>
+                            </div>
+                        </template>
+                    </div>
+
+                    <!-- PAYMENT TREND CHART -->
+                    <div class="section">
+                        <div class="section-header">
+                            <lightning-icon icon-name="utility:chart" size="small"></lightning-icon>
+                            <h2 class="section-title">Payment Trend (12 Months)</h2>
+                        </div>
+                        <div class="chart-container">
+                            <canvas class="payment-chart"></canvas>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- RIGHT COLUMN -->
+                <div class="right-col">
+
+                    <!-- CROSS-SELL RECOMMENDATIONS -->
+                    <div class="section">
+                        <div class="section-header">
+                            <lightning-icon icon-name="standard:opportunity" size="small"></lightning-icon>
+                            <h2 class="section-title">Cross-Sell Recommendations</h2>
+                            <span class="section-count">{recommendations.length}</span>
+                        </div>
+                        <template if:true={hasRecommendations}>
+                            <div class="recommendations-list">
+                                <template for:each={recommendations} for:item="rec">
+                                    <div key={rec.Id} class="recommendation-card">
+                                        <div class="rec-top-row">
+                                            <span class={rec.priorityClass}>{rec.Priority__c}</span>
+                                            <span class="rec-product">{rec.Insurance_Product__c}</span>
+                                        </div>
+                                        <p class="rec-reason">{rec.Reason__c}</p>
+                                        <div class="rec-bottom-row">
+                                            <span class="rec-premium">Est. {rec.formattedPremium}/mo</span>
+                                            <lightning-button
+                                                label="Create Quote"
+                                                variant="brand"
+                                                size="small"
+                                                data-product={rec.Insurance_Product__c}
+                                                data-coverage={rec.Estimated_Premium__c}
+                                                onclick={handleCreateQuote}>
+                                            </lightning-button>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                        <template if:false={hasRecommendations}>
+                            <div class="empty-state">
+                                <lightning-icon icon-name="utility:check" size="small"></lightning-icon>
+                                <p>No recommendations at this time</p>
+                            </div>
+                        </template>
+                    </div>
+
+                    <!-- RECENT CLAIMS -->
+                    <div class="section">
+                        <div class="section-header">
+                            <lightning-icon icon-name="standard:case" size="small"></lightning-icon>
+                            <h2 class="section-title">Recent Claims</h2>
+                            <span class="section-count">{recentClaims.length}</span>
+                        </div>
+                        <template if:true={hasRecentClaims}>
+                            <div class="claims-list">
+                                <template for:each={recentClaims} for:item="claim">
+                                    <div key={claim.Id}
+                                         class="claim-row"
+                                         data-id={claim.Id}
+                                         onclick={handleClaimClick}>
+                                        <div class="claim-top-row">
+                                            <span class="claim-name">{claim.Name}</span>
+                                            <span class={claim.statusClass}>{claim.Status__c}</span>
+                                        </div>
+                                        <div class="claim-amounts">
+                                            <span class="claim-amount-label">Claimed: <strong>{claim.formattedClaimed}</strong></span>
+                                            <span class="claim-amount-label">Approved: <strong>{claim.formattedApproved}</strong></span>
+                                        </div>
+                                        <div class="claim-date">
+                                            <lightning-icon icon-name="utility:event" size="xx-small"></lightning-icon>
+                                            <span>{claim.formattedDate}</span>
+                                        </div>
+                                    </div>
+                                </template>
+                            </div>
+                        </template>
+                        <template if:false={hasRecentClaims}>
+                            <div class="empty-state">
+                                <lightning-icon icon-name="utility:check" size="small"></lightning-icon>
+                                <p>No recent claims</p>
+                            </div>
+                        </template>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <!-- PERSONAL DETAILS -->
+            <div class="section personal-section">
+                <div class="personal-layout">
+                    <div class="avatar-card">
+                        <div class="avatar-circle">
+                            <span class="avatar-initials">{initials}</span>
+                        </div>
+                        <h2 class="avatar-name">{summary.customerName}</h2>
+                        <span class="avatar-segment badge segment-badge">{summary.segment}</span>
+                    </div>
+                    <div class="personal-right">
+                        <div class="section-header">
+                            <lightning-icon icon-name="standard:contact" size="small"></lightning-icon>
+                            <h2 class="section-title">Personal Information</h2>
+                        </div>
+                        <div class="personal-grid">
+                            <div class="personal-item">
+                                <div class="personal-icon-wrap">
+                                    <lightning-icon icon-name="utility:user" size="xx-small"></lightning-icon>
+                                </div>
+                                <div class="personal-text">
+                                    <span class="detail-label">Customer Name</span>
+                                    <span class="detail-value">{summary.customerName}</span>
+                                </div>
+                            </div>
+                            <div class="personal-item">
+                                <div class="personal-icon-wrap">
+                                    <lightning-icon icon-name="utility:user" size="xx-small"></lightning-icon>
+                                </div>
+                                <div class="personal-text">
+                                    <span class="detail-label">First Name</span>
+                                    <span class="detail-value">{summary.firstName}</span>
+                                </div>
+                            </div>
+                            <div class="personal-item">
+                                <div class="personal-icon-wrap">
+                                    <lightning-icon icon-name="utility:user" size="xx-small"></lightning-icon>
+                                </div>
+                                <div class="personal-text">
+                                    <span class="detail-label">Last Name</span>
+                                    <span class="detail-value">{summary.lastName}</span>
+                                </div>
+                            </div>
+                            <div class="personal-item">
+                                <div class="personal-icon-wrap">
+                                    <lightning-icon icon-name="utility:event" size="xx-small"></lightning-icon>
+                                </div>
+                                <div class="personal-text">
+                                    <span class="detail-label">Date of Birth</span>
+                                    <span class="detail-value">{summary.dateOfBirth}</span>
+                                </div>
+                            </div>
+                            <div class="personal-item">
+                                <div class="personal-icon-wrap">
+                                    <lightning-icon icon-name="utility:identity" size="xx-small"></lightning-icon>
+                                </div>
+                                <div class="personal-text">
+                                    <span class="detail-label">National ID</span>
+                                    <span class="detail-value">{summary.nationalId}</span>
+                                </div>
+                            </div>
+                            <div class="personal-item">
+                                <div class="personal-icon-wrap">
+                                    <lightning-icon icon-name="utility:location" size="xx-small"></lightning-icon>
+                                </div>
+                                <div class="personal-text">
+                                    <span class="detail-label">Address</span>
+                                    <span class="detail-value">{summary.address}</span>
+                                </div>
+                            </div>
+                            <div class="personal-item">
+                                <div class="personal-icon-wrap">
+                                    <lightning-icon icon-name="utility:email" size="xx-small"></lightning-icon>
+                                </div>
+                                <div class="personal-text">
+                                    <span class="detail-label">Email</span>
+                                    <span class="detail-value">{summary.email}</span>
+                                </div>
+                            </div>
+                            <div class="personal-item">
+                                <div class="personal-icon-wrap">
+                                    <lightning-icon icon-name="utility:phone_portrait" size="xx-small"></lightning-icon>
+                                </div>
+                                <div class="personal-text">
+                                    <span class="detail-label">Phone</span>
+                                    <span class="detail-value">{summary.phone}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="personal-stats">
+                            <div class="pstat-card">
+                                <span class="pstat-label">Customer Segment</span>
+                                <span class="pstat-value">{summary.segment}</span>
+                            </div>
+                            <div class="pstat-card">
+                                <span class="pstat-label">Risk Rating</span>
+                                <span class="pstat-value">{summary.riskRating}</span>
+                                <span class={riskBadgeClass}>{summary.riskRating}</span>
+                            </div>
+                            <div class="pstat-card">
+                                <span class="pstat-label">Insurance Penetration</span>
+                                <span class="pstat-value">{penetrationLabel}</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </template>
+
+    <!-- QUOTE CALCULATOR MODAL -->
+    <template if:true={showQuoteModal}>
+        <section class="slds-modal slds-fade-in-open">
+            <div class="slds-modal__container">
+                <header class="slds-modal__header">
+                    <button class="slds-button slds-button_icon slds-modal__close" onclick={closeQuoteModal}>
+                        <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
+                    </button>
+                    <h2 class="slds-modal__title">Create Quote</h2>
+                </header>
+                <div class="slds-modal__content slds-p-around_medium">
+                    <c-quote-calculator
+                        customer-id={recordId}
+                        product-category={selectedProduct}
+                        coverage-amount={selectedCoverage}>
+                    </c-quote-calculator>
+                </div>
+            </div>
+        </section>
+        <div class="slds-backdrop slds-backdrop_open"></div>
+    </template>
+
+</template>

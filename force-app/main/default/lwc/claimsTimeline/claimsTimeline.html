@@ -1,0 +1,363 @@
+<template>
+    <div class="timeline-wrapper">
+
+        <template if:true={isLoading}>
+            <div class="loading-overlay">
+                <lightning-spinner alternative-text="Loading..." size="medium"></lightning-spinner>
+            </div>
+        </template>
+
+        <template if:true={claim}>
+
+            <!-- STATUS HEADER -->
+            <div class="claim-header">
+                <div class="claim-title-row">
+                    <h1 class="claim-name">{claim.claimName}</h1>
+                    <span class={statusBadgeClass}>{claimStatus}</span>
+                </div>
+                <div class="claim-meta">
+                    <span class="meta-item">
+                        <lightning-icon icon-name="utility:calendar" size="xx-small"></lightning-icon>
+                        Incident: {incidentDate}
+                    </span>
+                    <span class="meta-item">
+                        <lightning-icon icon-name="utility:clock" size="xx-small"></lightning-icon>
+                        Processing: {processingDays} days
+                    </span>
+                    <span class="meta-item">
+                        <lightning-icon icon-name="utility:case" size="xx-small"></lightning-icon>
+                        Type: {incidentType}
+                    </span>
+                    <span class="meta-item">
+                        <lightning-icon icon-name="utility:user" size="xx-small"></lightning-icon>
+                        Adjuster: {assignedUser}
+                    </span>
+                </div>
+                <template if:true={customerName}>
+                    <div class="customer-pill">
+                        <lightning-icon icon-name="utility:contact" size="xx-small"></lightning-icon>
+                        <span class="customer-pill-label">Customer:</span>
+                        <span class="customer-pill-name">{customerName}</span>
+                    </div>
+                </template>
+            </div>
+
+            <!-- TIMELINE STEPS -->
+            <div class="timeline-section">
+                <div class="timeline-track">
+                    <template for:each={steps} for:item="step">
+                        <div key={step.key} class="timeline-step-wrapper">
+                            <div class={step.stepClass}
+                                 data-key={step.key}
+                                 onclick={handleStepClick}>
+                                <div class="step-icon-wrap">
+                                    <lightning-icon
+                                        icon-name={step.icon}
+                                        size="small"
+                                        class="step-icon">
+                                    </lightning-icon>
+                                    <template if:true={step.isCurrent}>
+                                        <div class="pulse-ring"></div>
+                                    </template>
+                                </div>
+                                <span class="step-label">{step.label}</span>
+                                <span class="step-date">{step.stepDate}</span>
+                                <span class="step-user">{step.stepUser}</span>
+                                <template if:true={step.isActionRequired}>
+                                    <span class="action-badge">Action Required</span>
+                                </template>
+                            </div>
+
+                            <template if:true={step.isExpanded}>
+                                <div class="step-detail">
+                                    <p class="detail-title">Step Details</p>
+                                    <p class="detail-text">Status: {step.label}</p>
+                                    <p class="detail-text">Date: {step.stepDate}</p>
+                                    <p class="detail-text">Changed by: {step.stepUser}</p>
+                                    <template if:true={decisionReason}>
+                                        <p class="detail-text">Reason: {decisionReason}</p>
+                                    </template>
+                                    <p class="detail-text">Processing Days: {processingDays}</p>
+                                </div>
+                            </template>
+                        </div>
+                    </template>
+                </div>
+            </div>
+
+            <!-- CLAIM SUMMARY -->
+            <div class="summary-grid">
+                <div class="summary-card">
+                    <span class="summary-label">Claimed Amount</span>
+                    <span class="summary-value">{claimedAmount}</span>
+                </div>
+                <div class="summary-card">
+                    <span class="summary-label">Approved Amount</span>
+                    <span class="summary-value">{approvedAmountFmt}</span>
+                </div>
+                <div class="summary-card">
+                    <span class="summary-label">Deductible</span>
+                    <span class="summary-value">{deductibleFmt}</span>
+                </div>
+                <div class="summary-card">
+                    <span class="summary-label">Net Payout</span>
+                    <span class="summary-value summary-value_highlight">{netPayoutFmt}</span>
+                </div>
+            </div>
+
+            <!-- DOCUMENT GALLERY -->
+            <div class="doc-gallery-section">
+                <div class="section-header-row">
+                    <p class="panel-title">Document Gallery</p>
+                    <span class="section-count">{documents.length}</span>
+                </div>
+                <template if:true={hasDocs}>
+                    <template for:each={docGroups} for:item="group">
+                        <div key={group.type} class="doc-group">
+                            <p class="doc-group-title">{group.type}</p>
+                            <div class="doc-thumbnails">
+                                <template for:each={group.docs} for:item="doc">
+                                    <div key={doc.docId}
+                                         class="doc-thumb"
+                                         data-id={doc.docId}
+                                         onclick={handleDocClick}>
+                                        <div class="doc-thumb-icon">
+                                            <lightning-icon
+                                                icon-name="doctype:attachment"
+                                                size="large">
+                                            </lightning-icon>
+                                        </div>
+                                        <span class="doc-thumb-name">{doc.docName}</span>
+                                        <span class={doc.badgeClass}>{doc.badgeLabel}</span>
+                                        <span class="doc-thumb-date">{doc.uploadDate}</span>
+                                    </div>
+                                </template>
+                            </div>
+                        </div>
+                    </template>
+                </template>
+                <template if:false={hasDocs}>
+                    <div class="empty-state">
+                        <lightning-icon icon-name="utility:file" size="small"></lightning-icon>
+                        <p>No documents attached</p>
+                    </div>
+                </template>
+            </div>
+
+            <!-- ADJUSTER ACTION PANEL -->
+            <template if:true={showAdjusterPanel}>
+                <div class="action-panel">
+                    <p class="panel-title">Adjuster Actions</p>
+                    <div class="action-buttons">
+                        <lightning-button
+                            label="Approve"
+                            variant="success"
+                            onclick={handleApproveClick}>
+                        </lightning-button>
+                        <lightning-button
+                            label="Deny"
+                            variant="destructive"
+                            onclick={handleDenyClick}>
+                        </lightning-button>
+                        <lightning-button
+                            label="Request More Info"
+                            variant="neutral"
+                            onclick={handleInfoClick}>
+                        </lightning-button>
+                    </div>
+                </div>
+            </template>
+
+            <!-- PAYOUT CARD -->
+            <template if:true={showPayoutCard}>
+                <div class="payout-card">
+                    <p class="panel-title">Payout Summary</p>
+                    <div class="payout-grid">
+                        <div class="payout-row">
+                            <span class="payout-label">Claimed Amount</span>
+                            <span class="payout-value">{claimedAmount}</span>
+                        </div>
+                        <div class="payout-row">
+                            <span class="payout-label">Deductible Applied</span>
+                            <span class="payout-value payout-deductible">-{deductibleFmt}</span>
+                        </div>
+                        <div class="payout-row payout-total">
+                            <span class="payout-label">Net Payout</span>
+                            <span class="payout-value payout-net">{netPayoutFmt}</span>
+                        </div>
+                        <div class="payout-row">
+                            <span class="payout-label">Payment Method</span>
+                            <span class="payout-value">{paymentMethodVal}</span>
+                        </div>
+                        <div class="payout-row">
+                            <span class="payout-label">Estimated Payout Date</span>
+                            <span class="payout-value">{estimatedDate}</span>
+                        </div>
+                        <div class="payout-row">
+                            <span class="payout-label">Decision Reason</span>
+                            <span class="payout-value">{decisionReason}</span>
+                        </div>
+                    </div>
+                </div>
+            </template>
+
+            <!-- APPEAL SECTION -->
+            <template if:true={showAppealSection}>
+                <div class="appeal-section">
+                    <lightning-icon icon-name="utility:warning" size="small" class="appeal-icon"></lightning-icon>
+                    <div class="appeal-content">
+                        <p class="appeal-title">Claim Denied</p>
+                        <p class="appeal-reason">Reason: {decisionReason}</p>
+                        <p class="appeal-text">You may file an appeal if you disagree with this decision.</p>
+                        <lightning-button
+                            label="File Appeal"
+                            variant="brand"
+                            onclick={handleAppeal}>
+                        </lightning-button>
+                    </div>
+                </div>
+            </template>
+
+            <!-- APPEALED -->
+            <template if:true={showAppealed}>
+                <div class="appealed-section">
+                    <lightning-icon icon-name="utility:check" size="small"></lightning-icon>
+                    <p>Appeal has been filed and is under review by a Senior Adjuster.</p>
+                </div>
+            </template>
+
+        </template>
+
+        <!-- APPROVE MODAL -->
+        <template if:true={showApproveModal}>
+            <section class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <button class="slds-button slds-button_icon slds-modal__close" onclick={closeApproveModal}>
+                            <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
+                        </button>
+                        <h2 class="slds-modal__title">Approve Claim</h2>
+                    </header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <div class="modal-form">
+                            <lightning-input
+                                type="number"
+                                label="Approved Amount (AZN)"
+                                value={approvedAmount}
+                                onchange={handleApprovedAmountChange}
+                                required>
+                            </lightning-input>
+                            <lightning-input
+                                type="number"
+                                label="Deductible (AZN)"
+                                value={deductible}
+                                onchange={handleDeductibleChange}>
+                            </lightning-input>
+                            <lightning-textarea
+                                label="Reason"
+                                value={approveReason}
+                                onchange={handleApproveReasonChange}
+                                required>
+                            </lightning-textarea>
+                            <lightning-combobox
+                                label="Payment Method"
+                                value={paymentMethod}
+                                options={paymentOptions}
+                                onchange={handlePaymentMethodChange}>
+                            </lightning-combobox>
+                            <lightning-input
+                                type="date"
+                                label="Estimated Payout Date"
+                                value={estimatedPayoutDate}
+                                onchange={handleEstimatedDateChange}>
+                            </lightning-input>
+                        </div>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeApproveModal}></lightning-button>
+                        <lightning-button label="Approve" variant="brand" onclick={handleApproveSubmit}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- DENY MODAL -->
+        <template if:true={showDenyModal}>
+            <section class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <button class="slds-button slds-button_icon slds-modal__close" onclick={closeDenyModal}>
+                            <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
+                        </button>
+                        <h2 class="slds-modal__title">Deny Claim</h2>
+                    </header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <div class="modal-form">
+                            <lightning-textarea
+                                label="Reason for Denial"
+                                value={denyReason}
+                                onchange={handleDenyReasonChange}
+                                required>
+                            </lightning-textarea>
+                            <lightning-input
+                                type="checkbox"
+                                label="Include appeal instructions in notification"
+                                checked={includeAppealInfo}
+                                onchange={handleAppealInfoChange}>
+                            </lightning-input>
+                        </div>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeDenyModal}></lightning-button>
+                        <lightning-button label="Deny" variant="destructive" onclick={handleDenySubmit}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+        <!-- REQUEST MORE INFO MODAL -->
+        <template if:true={showInfoModal}>
+            <section class="slds-modal slds-fade-in-open">
+                <div class="slds-modal__container">
+                    <header class="slds-modal__header">
+                        <button class="slds-button slds-button_icon slds-modal__close" onclick={closeInfoModal}>
+                            <lightning-icon icon-name="utility:close" size="small"></lightning-icon>
+                        </button>
+                        <h2 class="slds-modal__title">Request More Information</h2>
+                    </header>
+                    <div class="slds-modal__content slds-p-around_medium">
+                        <div class="modal-form">
+                            <p class="modal-section-label">Required Document Types</p>
+                            <div class="doc-type-checkboxes">
+                                <template for:each={docTypeOptions} for:item="opt">
+                                    <div key={opt.value} class="doc-type-row">
+                                        <lightning-input
+                                            type="checkbox"
+                                            label={opt.label}
+                                            data-value={opt.value}
+                                            onchange={handleDocTypeChange}>
+                                        </lightning-input>
+                                    </div>
+                                </template>
+                            </div>
+                            <lightning-textarea
+                                label="Message"
+                                value={infoMessage}
+                                placeholder="Describe what information is needed..."
+                                onchange={handleInfoMessageChange}>
+                            </lightning-textarea>
+                        </div>
+                    </div>
+                    <footer class="slds-modal__footer">
+                        <lightning-button label="Cancel" onclick={closeInfoModal}></lightning-button>
+                        <lightning-button label="Send Request" variant="brand" onclick={handleInfoSubmit}></lightning-button>
+                    </footer>
+                </div>
+            </section>
+            <div class="slds-backdrop slds-backdrop_open"></div>
+        </template>
+
+    </div>
+</template>
